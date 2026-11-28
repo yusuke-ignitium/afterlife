@@ -529,9 +529,11 @@ fn render_standard_job_card(
         .group(grp.clone())
         .cursor_pointer()
         .on_click(cx.listener(move |this, _, _, cx| {
+            this.disarm_confirm(cx);
             this.state.update(cx, |st, _| {
                 st.open_job_detail(jid.clone());
             });
+            cx.stop_propagation();
             cx.notify();
         }))
         .child(card_hover_sheen(grp, card_radius, hover_tint))
@@ -559,6 +561,9 @@ fn render_standard_job_card(
         )
         .child(
             div()
+                .min_w(px(0.0))
+                .line_clamp(3)
+                .text_ellipsis()
                 .text_size(FontPx::F13.px())
                 .text_color(title_color)
                 .child(linkified_text(

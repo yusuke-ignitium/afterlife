@@ -236,9 +236,11 @@ pub(super) fn render_proposals_section(
                     .group(grp.clone())
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, _, cx| {
+                        this.disarm_confirm(cx);
                         this.state.update(cx, |st, _| {
                             st.open_proposal_detail(pid_click.clone());
                         });
+                        cx.stop_propagation();
                         cx.notify();
                     }))
                     .child(card_hover_sheen(grp, card_radius, hover_tint))

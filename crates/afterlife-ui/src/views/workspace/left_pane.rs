@@ -143,9 +143,11 @@ pub fn render_left_pane(
                                             .group(grp.clone())
                                             .cursor_pointer()
                                             .on_click(cx.listener(move |this, _, _, cx| {
+                                                this.disarm_confirm(cx);
                                                 this.state.update(cx, |st, _| {
                                                     st.open_job_detail(jid_sel.clone());
                                                 });
+                                                cx.stop_propagation();
                                                 cx.notify();
                                             }))
                                             .child(card_hover_sheen(grp, card_radius, hover_tint))
@@ -179,6 +181,9 @@ pub fn render_left_pane(
                                             )
                                             .child(
                                                 div()
+                                                    .min_w(px(0.0))
+                                                    .line_clamp(3)
+                                                    .text_ellipsis()
                                                     .text_size(FontPx::F13.px())
                                                     .text_color(p.text_primary)
                                                     .child(linkified_text(
@@ -291,9 +296,11 @@ pub fn render_left_pane(
                                         .group(grp.clone())
                                         .cursor_grab()
                                         .on_click(cx.listener(move |this, _, _, cx| {
+                                            this.disarm_confirm(cx);
                                             this.state.update(cx, |st, _| {
                                                 st.open_job_detail(jid_click.clone());
                                             });
+                                            cx.stop_propagation();
                                             cx.notify();
                                         }))
                                         .on_drag(
@@ -341,14 +348,20 @@ pub fn render_left_pane(
                                         )
                                         .child(
                                             div()
+                                                .min_w(px(0.0))
+                                                .line_clamp(3)
+                                                .text_ellipsis()
                                                 .text_size(FontPx::F13.px())
                                                 .text_color(p.text_primary)
-                                            .child(linkified_text(
-                                                SharedString::from(format!("q-title-{}", job.id)),
-                                                &job.title,
-                                                p.accent,
-                                            )),
-                                    )
+                                                .child(linkified_text(
+                                                    SharedString::from(format!(
+                                                        "q-title-{}",
+                                                        job.id
+                                                    )),
+                                                    &job.title,
+                                                    p.accent,
+                                                )),
+                                        )
                                 })),
                         )
                         .when_some(render_proposals_section(st, cx), |d, sec| d.child(sec)),

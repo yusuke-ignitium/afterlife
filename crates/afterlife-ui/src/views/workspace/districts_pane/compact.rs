@@ -308,9 +308,11 @@ fn render_compact_job_row(
         .justify_between()
         .gap(SpacePx::S4.px())
         .on_click(cx.listener(move |this, _, _, cx| {
+            this.disarm_confirm(cx);
             this.state.update(cx, |st, _| {
                 st.open_job_detail(jid.clone());
             });
+            cx.stop_propagation();
             cx.notify();
         }))
         .child(

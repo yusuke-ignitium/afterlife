@@ -45,6 +45,9 @@ impl Render for DragPreview {
             ))
             .child(
                 div()
+                    .min_w(px(0.0))
+                    .line_clamp(3)
+                    .text_ellipsis()
                     .text_size(FontPx::F13.px())
                     .text_color(p.text_primary)
                     .child(self.title.clone()),

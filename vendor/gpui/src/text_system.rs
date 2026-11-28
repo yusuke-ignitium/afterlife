@@ -418,11 +418,18 @@ impl WindowTextSystem {
         let mut font_runs = self.font_runs_pool.lock().pop().unwrap_or_default();
 
         let mut lines = SmallVec::new();
+        if line_clamp == Some(0) {
+            self.font_runs_pool.lock().push(font_runs);
+            return Ok(lines);
+        }
         let mut line_start = 0;
-        let mut max_wrap_lines = line_clamp.unwrap_or(usize::MAX);
+        let max_wrap_lines = line_clamp.unwrap_or(usize::MAX);
         let mut wrapped_lines = 0;
 
         let mut process_line = |line_text: SharedString| {
+            if line_clamp.is_some() && wrapped_lines >= max_wrap_lines {
+                return;
+            }
             font_runs.clear();
             let line_end = line_start + line_text.len();
 
@@ -481,9 +488,9 @@ impl WindowTextSystem {
                 font_size,
                 &font_runs,
                 wrap_width,
-                Some(max_wrap_lines - wrapped_lines),
+                line_clamp.map(|limit| limit.saturating_sub(wrapped_lines).max(1)),
             );
-            wrapped_lines += layout.wrap_boundaries.len();
+            wrapped_lines += layout.wrap_boundaries.len() + 1;
 
             lines.push(WrappedLine {
                 layout,

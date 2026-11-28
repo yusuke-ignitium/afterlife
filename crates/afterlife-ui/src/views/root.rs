@@ -329,9 +329,42 @@ impl Render for AfterlifeApp {
             .on_action(|_: &CloseWindow, window, _| {
                 window.remove_window();
             })
-            .on_click(cx.listener(|this, _, _, cx| {
+            .on_click(cx.listener(|this, ev: &ClickEvent, _, cx| {
                 this.disarm_confirm(cx);
+                if let ClickEvent::Mouse(mouse) = ev
+                    && (mouse.up.position - mouse.down.position).magnitude() > 6.0
+                {
+                    return;
+                }
+                let closed = this.state.update(cx, |st, _| {
+                    if st.detail_open {
+                        st.close_detail();
+                        true
+                    } else {
+                        false
+                    }
+                });
+                if closed {
+                    cx.notify();
+                }
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(|this, _, _, cx| {
+                    this.disarm_confirm(cx);
+                    let closed = this.state.update(cx, |st, _| {
+                        if st.detail_open {
+                            st.close_detail();
+                            true
+                        } else {
+                            false
+                        }
+                    });
+                    if closed {
+                        cx.notify();
+                    }
+                }),
+            )
             .on_key_down(cx.listener(|this, ev: &KeyDownEvent, _, cx| {
                 if ev.keystroke.key.as_str() == "escape" {
                     this.disarm_confirm(cx);

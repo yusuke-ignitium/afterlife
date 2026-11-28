@@ -2,8 +2,8 @@ use crate::{
     ActiveTooltip, AnyView, App, Bounds, DispatchPhase, Element, ElementId, GlobalElementId,
     HighlightStyle, Hitbox, HitboxBehavior, InspectorElementId, IntoElement, LayoutId,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, Point, SharedString, Size, TextOverflow,
-    TextRun, TextStyle, TooltipId, WhiteSpace, Window, WrappedLine, WrappedLineLayout,
-    register_tooltip_mouse_handlers, set_tooltip_on_window,
+    TextRun, TextStyle, TooltipId, WhiteSpace, Window, WindowTextSystem, WrappedLine,
+    WrappedLineLayout, px, register_tooltip_mouse_handlers, set_tooltip_on_window,
 };
 use anyhow::Context as _;
 use smallvec::SmallVec;
@@ -334,7 +334,7 @@ impl TextLayout {
             .line_height
             .to_pixels(font_size.into(), window.rem_size());
 
-        let mut runs = if let Some(runs) = runs {
+        let base_runs = if let Some(runs) = runs {
             runs
         } else {
             vec![text_style.to_run(text.len())]
@@ -353,23 +353,6 @@ impl TextLayout {
                     None
                 };
 
-                let (truncate_width, truncation_suffix) =
-                    if let Some(text_overflow) = text_style.text_overflow.clone() {
-                        let width = known_dimensions.width.or(match available_space.width {
-                            crate::AvailableSpace::Definite(x) => match text_style.line_clamp {
-                                Some(max_lines) => Some(x * max_lines),
-                                None => Some(x),
-                            },
-                            _ => None,
-                        });
-
-                        match text_overflow {
-                            TextOverflow::Truncate(s) => (width, s),
-                        }
-                    } else {
-                        (None, "".into())
-                    };
-
                 if let Some(text_layout) = element_state.0.borrow().as_ref()
                     && text_layout.size.is_some()
                     && (wrap_width.is_none() || wrap_width == text_layout.wrap_width)
@@ -377,30 +360,63 @@ impl TextLayout {
                     return text_layout.size.unwrap();
                 }
 
-                let mut line_wrapper = cx.text_system().line_wrapper(text_style.font(), font_size);
-                let text = if let Some(truncate_width) = truncate_width {
-                    line_wrapper.truncate_line(
-                        text.clone(),
-                        truncate_width,
-                        &truncation_suffix,
-                        &mut runs,
+                let shaped = if let (
+                    Some(wrap_width),
+                    Some(max_lines),
+                    Some(TextOverflow::Truncate(truncation_suffix)),
+                ) = (
+                    wrap_width,
+                    text_style.line_clamp,
+                    text_style.text_overflow.as_ref(),
+                ) {
+                    truncate_text_to_line_clamp(
+                        &text,
+                        &base_runs,
+                        &text_style,
+                        font_size,
+                        wrap_width,
+                        max_lines,
+                        truncation_suffix,
+                        window.text_system(),
                     )
                 } else {
-                    text.clone()
-                };
-                let len = text.len();
+                    let (truncate_width, truncation_suffix) =
+                        if let Some(text_overflow) = text_style.text_overflow.clone() {
+                            let width = known_dimensions.width.or(match available_space.width {
+                                crate::AvailableSpace::Definite(x) => Some(x),
+                                _ => None,
+                            });
 
-                let Some(lines) = window
-                    .text_system()
-                    .shape_text(
-                        text,
-                        font_size,
-                        &runs,
-                        wrap_width,            // Wrap if we know the width.
-                        text_style.line_clamp, // Limit the number of lines if line_clamp is set.
-                    )
-                    .log_err()
-                else {
+                            match text_overflow {
+                                TextOverflow::Truncate(s) => (width, s),
+                            }
+                        } else {
+                            (None, "".into())
+                        };
+
+                    let mut runs = base_runs.clone();
+                    let mut line_wrapper =
+                        cx.text_system().line_wrapper(text_style.font(), font_size);
+                    let text = if let Some(truncate_width) = truncate_width {
+                        line_wrapper.truncate_line(
+                            text.clone(),
+                            truncate_width,
+                            &truncation_suffix,
+                            &mut runs,
+                        )
+                    } else {
+                        text.clone()
+                    };
+                    let len = text.len();
+
+                    window
+                        .text_system()
+                        .shape_text(text, font_size, &runs, wrap_width, text_style.line_clamp)
+                        .log_err()
+                        .map(|lines| (len, lines))
+                };
+
+                let Some((len, lines)) = shaped else {
                     element_state.0.borrow_mut().replace(TextLayoutInner {
                         lines: Default::default(),
                         len: 0,
@@ -910,5 +926,273 @@ impl IntoElement for InteractiveText {
 
     fn into_element(self) -> Self::Element {
         self
+    }
+}
+
+fn visual_line_count(lines: &[WrappedLine]) -> usize {
+    lines
+        .iter()
+        .map(|line| line.wrap_boundaries.len() + 1)
+        .sum()
+}
+
+fn build_truncated_runs(
+    base_runs: &[TextRun],
+    cut_ix: usize,
+    suffix_len: usize,
+    suffix_style: &TextStyle,
+) -> Vec<TextRun> {
+    let mut runs = Vec::with_capacity(base_runs.len() + usize::from(suffix_len > 0));
+    let mut remaining = cut_ix;
+    for run in base_runs {
+        if remaining == 0 {
+            break;
+        }
+        let take = run.len.min(remaining);
+        if take > 0 {
+            let mut next_run = run.clone();
+            next_run.len = take;
+            runs.push(next_run);
+            remaining -= take;
+        }
+    }
+    if suffix_len > 0 {
+        runs.push(suffix_style.to_run(suffix_len));
+    }
+    runs
+}
+
+fn truncate_text_to_line_clamp(
+    text: &SharedString,
+    base_runs: &[TextRun],
+    text_style: &TextStyle,
+    font_size: Pixels,
+    wrap_width: Pixels,
+    max_lines: usize,
+    truncation_suffix: &SharedString,
+    text_system: &WindowTextSystem,
+) -> Option<(usize, SmallVec<[WrappedLine; 1]>)> {
+    if max_lines == 0 {
+        return Some((0, SmallVec::new()));
+    }
+
+    let lines = text_system
+        .shape_text(text.clone(), font_size, base_runs, Some(wrap_width), None)
+        .log_err()?;
+    if visual_line_count(&lines) <= max_lines {
+        return Some((text.len(), lines));
+    }
+
+    let mut para_start_in_text = 0usize;
+    let mut lines_before = 0usize;
+    let mut target_line = None;
+    for wl in &lines {
+        let para_visual_lines = wl.wrap_boundaries.len() + 1;
+        if lines_before + para_visual_lines >= max_lines {
+            let local_line_ix = max_lines - 1 - lines_before;
+            target_line = Some((wl, para_start_in_text, local_line_ix));
+            break;
+        }
+        lines_before += para_visual_lines;
+        para_start_in_text += wl.text.len() + 1;
+    }
+
+    let Some((wl, para_start_in_text, local_line_ix)) = target_line else {
+        return Some((text.len(), lines));
+    };
+
+    let unwrapped = &wl.layout.unwrapped_layout;
+    let (line_start_ix, line_start_x) = if local_line_ix == 0 {
+        (0usize, px(0.0))
+    } else {
+        let b = wl.wrap_boundaries[local_line_ix - 1];
+        let g = &unwrapped.runs[b.run_ix].glyphs[b.glyph_ix];
+        (g.index, g.position.x)
+    };
+    let line_end_ix = if local_line_ix < wl.wrap_boundaries.len() {
+        let b = wl.wrap_boundaries[local_line_ix];
+        unwrapped.runs[b.run_ix].glyphs[b.glyph_ix].index
+    } else {
+        wl.text.len()
+    };
+
+    let suffix_width = if truncation_suffix.is_empty() {
+        px(0.0)
+    } else {
+        text_system
+            .layout_line(
+                truncation_suffix,
+                font_size,
+                &[text_style.to_run(truncation_suffix.len())],
+                None,
+            )
+            .width
+    };
+    let max_rel_x = (wrap_width - suffix_width).max(px(0.0));
+
+    let mut cut_ix = line_start_ix;
+    let mut glyphs = unwrapped
+        .runs
+        .iter()
+        .flat_map(|run| run.glyphs.iter())
+        .peekable();
+    while let Some(glyph) = glyphs.next() {
+        if glyph.index < line_start_ix {
+            continue;
+        }
+        if glyph.index >= line_end_ix {
+            break;
+        }
+        let (next_index, next_x) = match glyphs.peek() {
+            Some(next) => (next.index.min(line_end_ix), next.position.x),
+            None => (line_end_ix, unwrapped.width),
+        };
+        if next_x - line_start_x > max_rel_x {
+            break;
+        }
+        if next_index > glyph.index
+            && next_index <= line_end_ix
+            && wl.text.is_char_boundary(next_index)
+        {
+            cut_ix = next_index;
+        }
+    }
+
+    let line_global_start = para_start_in_text + line_start_ix;
+    let mut global_cut_ix = (para_start_in_text + cut_ix).min(text.len());
+    while global_cut_ix > line_global_start && text[..global_cut_ix].ends_with(' ') {
+        global_cut_ix -= 1;
+    }
+
+    loop {
+        let candidate_text =
+            SharedString::from(format!("{}{}", &text[..global_cut_ix], truncation_suffix));
+        let candidate_runs =
+            build_truncated_runs(base_runs, global_cut_ix, truncation_suffix.len(), text_style);
+        let candidate_lines = text_system
+            .shape_text(
+                candidate_text.clone(),
+                font_size,
+                &candidate_runs,
+                Some(wrap_width),
+                None,
+            )
+            .log_err()?;
+        if visual_line_count(&candidate_lines) <= max_lines {
+            return Some((candidate_text.len(), candidate_lines));
+        }
+        if global_cut_ix <= line_global_start {
+            let clamped = text_system
+                .shape_text(
+                    candidate_text.clone(),
+                    font_size,
+                    &candidate_runs,
+                    Some(wrap_width),
+                    Some(max_lines),
+                )
+                .log_err()?;
+            return Some((candidate_text.len(), clamped));
+        }
+        global_cut_ix = text[..global_cut_ix]
+            .char_indices()
+            .next_back()
+            .map_or(line_global_start, |(ix, _)| ix.max(line_global_start));
+        while global_cut_ix > line_global_start && text[..global_cut_ix].ends_with(' ') {
+            global_cut_ix -= 1;
+        }
+    }
+}
+
+#[cfg(all(test, target_os = "macos"))]
+mod line_clamp_ellipsis_tests {
+    use super::*;
+    use crate::{MacTextSystem, TextSystem, UnderlineStyle, hsla};
+
+    fn mac_window_text_system() -> WindowTextSystem {
+        let platform = Arc::new(MacTextSystem::new());
+        let text_system = Arc::new(TextSystem::new(platform));
+        WindowTextSystem::new(text_system)
+    }
+
+    #[test]
+    fn clamps_cjk_mixed_multiline_with_ellipsis_on_third_line() {
+        let ts = mac_window_text_system();
+        let style = TextStyle::default();
+        let text = SharedString::from(
+            "FRE-1355 stg 環境用の LINE Provider 確認と Messaging API・LINE Login (LIFF) チャネルを作成したい。なぜなら同一 Provider 下で LINE User ID が一致する安全な検証用認証情報を早期に確定し、stg 疎通時の手戻りを防げるからだ",
+        );
+        let link_style = style.clone().highlight(HighlightStyle {
+            color: Some(hsla(0.55, 0.7, 0.6, 1.0)),
+            underline: Some(UnderlineStyle {
+                thickness: px(1.0),
+                color: Some(hsla(0.55, 0.7, 0.6, 0.5)),
+                wavy: false,
+            }),
+            ..Default::default()
+        });
+        let base_runs = vec![link_style.to_run(8), style.to_run(text.len() - 8)];
+        let suffix = SharedString::new_static("…");
+        let wrap_w = px(320.0);
+
+        let (_, lines) = truncate_text_to_line_clamp(
+            &text,
+            &base_runs,
+            &style,
+            px(13.0),
+            wrap_w,
+            3,
+            &suffix,
+            &ts,
+        )
+        .expect("should shape clamped text");
+
+        assert_eq!(visual_line_count(&lines), 3);
+        assert_eq!(lines.len(), 1);
+        assert!(lines[0].text.starts_with("FRE-1355 "));
+        assert!(lines[0].text.ends_with('…'));
+        assert!(lines[0].text.len() < text.len());
+        assert!(lines[0].layout.width() <= wrap_w);
+        assert_eq!(lines[0].decoration_runs[0].len, 8);
+    }
+
+    #[test]
+    fn leaves_short_text_untouched_and_clamps_explicit_newlines() {
+        let ts = mac_window_text_system();
+        let style = TextStyle::default();
+        let suffix = SharedString::new_static("…");
+        let wrap_w = px(320.0);
+
+        let short = SharedString::from("Short job title");
+        let (_, short_lines) = truncate_text_to_line_clamp(
+            &short,
+            &[style.to_run(short.len())],
+            &style,
+            px(13.0),
+            wrap_w,
+            3,
+            &suffix,
+            &ts,
+        )
+        .unwrap();
+        assert_eq!(visual_line_count(&short_lines), 1);
+        assert_eq!(short_lines[0].text, short);
+
+        let multi_para = SharedString::from("Line one\nLine two\nLine three\nLine four\nLine five");
+        let (_, multi_lines) = truncate_text_to_line_clamp(
+            &multi_para,
+            &[style.to_run(multi_para.len())],
+            &style,
+            px(13.0),
+            wrap_w,
+            3,
+            &suffix,
+            &ts,
+        )
+        .unwrap();
+        assert_eq!(visual_line_count(&multi_lines), 3);
+        assert_eq!(multi_lines.len(), 3);
+        assert_eq!(multi_lines[0].text, "Line one");
+        assert_eq!(multi_lines[1].text, "Line two");
+        assert_eq!(multi_lines[2].text, "Line three…");
     }
 }

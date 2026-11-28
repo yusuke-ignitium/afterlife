@@ -317,6 +317,10 @@ pub fn render_detail_sheet_frame(
         .opacity(detail_t)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .on_mouse_down(MouseButton::Right, |_, _, cx| cx.stop_propagation())
+        .on_click(cx.listener(|this, _, _, cx| {
+            this.disarm_confirm(cx);
+            cx.stop_propagation();
+        }))
         .child(
             div()
                 .id(chrome.resize_handle_id)
