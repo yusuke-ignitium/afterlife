@@ -43,6 +43,8 @@
 
 - **Delegate autonomous execution and proposals to AI agents**
   - Let agents queue, claim, heartbeat, advance sub-stages, attach artifacts, record gate verifications, rework failures, and propose versioned `Philosophy` or `ProcedureSpec` updates from accumulated feedback.
+- **Route repository changes through Afterlife whenever it is running**
+  - Whenever the local Afterlife control plane is running, add a Job in Afterlife and execute changes to this codebase through its District workflow and `ApprovalGate` boundaries instead of making direct edits.
 - **Evolve the design holistically to fit the product**
   - Align tokens, state management, rendering, and domain models with the whole product whenever requirements evolve instead of adding one-off branches.
 - **Make every rule machine-verifiable**
@@ -123,7 +125,14 @@ These properties must hold continuously on every commit and release:
 
 ---
 
-## 9. Pre-Delivery Approval PR Workflow
+## 9. Dogfooding Afterlife for Repository Changes
+
+- Whenever Afterlife is running locally, always **add a Job in Afterlife** (unless continuing an already-created Job for the task) and execute changes to this repository through its District workflow (follow its compiled Philosophy and ProcedureSpec, record gate verifications and artifacts, and stop at human `ApprovalGate` boundaries) rather than making untracked direct edits.
+- Check whether Afterlife is running before starting work; fall back to direct execution only when Afterlife is not running or when fixing a bootstrap or recovery issue that prevents Afterlife itself from starting.
+
+---
+
+## 10. Pre-Delivery Approval PR Workflow
 
 - Whenever advancing a codebase-changing Afterlife job into a **pre-delivery (merge/ship) `ApprovalGate`** (after implementation and verification are complete), always read and follow `.agents/skills/approval-pr/SKILL.md` before the final `afterlife jobs advance`.
 - Do **not** apply this for upstream/intermediate approval gates (such as design or spec sign-off in multi-gate Districts) or for non-code jobs.
