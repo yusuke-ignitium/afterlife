@@ -8,17 +8,18 @@ use serde::{Deserialize, Serialize};
 
 pub use store::{BackdropStore, default_backdrop_data_dir};
 
-pub const DEFAULT_IMAGE_ENABLED: bool = false;
+pub const DEFAULT_IMAGE_ENABLED: bool = true;
 pub const DEFAULT_IMAGE_SHUFFLE: bool = true;
 pub const DEFAULT_APPLE_MUSIC_ARTWORK_ENABLED: bool = true;
-pub const DEFAULT_YOUTUBE_MIRROR_ENABLED: bool = true;
-pub const DEFAULT_TILE_SIZE_PX: f32 = 6.0;
-pub const DEFAULT_IMAGE_HOLD_SECS: f32 = 10.0;
-pub const DEFAULT_IMAGE_BRIGHTNESS: f32 = 0.40;
+pub const DEFAULT_YOUTUBE_MIRROR_ENABLED: bool = false;
+pub const DEFAULT_TILE_SIZE_PX: f32 = 3.0;
+pub const DEFAULT_IMAGE_HOLD_SECS: f32 = 60.0;
+pub const DEFAULT_IMAGE_BRIGHTNESS: f32 = 1.00;
 pub const DEFAULT_IMAGE_PEAK_LUMINANCE: f32 = 0.55;
 pub const DEFAULT_IMAGE_SATURATION: f32 = 0.64;
-pub const DEFAULT_MASTER_BRIGHTNESS: f32 = 1.50;
-pub const DEFAULT_FADE_UI_TRANSPARENCY_PCT: f32 = 76.0;
+pub const DEFAULT_MASTER_BRIGHTNESS: f32 = 1.10;
+pub const DEFAULT_FADE_UI_AFTER_SECS: f32 = 60.0;
+pub const DEFAULT_FADE_UI_TRANSPARENCY_PCT: f32 = 85.0;
 pub const MAX_FADE_UI_AFTER_SECS: f32 = 120.0;
 pub const MAX_FADE_UI_TRANSPARENCY_PCT: f32 = 100.0;
 
@@ -32,7 +33,7 @@ fn finite_clamp(val: f32, min: f32, max: f32, fallback: f32) -> f32 {
 }
 
 pub fn sanitize_fade_ui_after_secs(val: f32) -> f32 {
-    finite_clamp(val, 0.0, MAX_FADE_UI_AFTER_SECS, 0.0).round()
+    finite_clamp(val, 0.0, MAX_FADE_UI_AFTER_SECS, DEFAULT_FADE_UI_AFTER_SECS).round()
 }
 
 pub fn sanitize_fade_ui_transparency_pct(val: f32) -> f32 {
@@ -143,9 +144,9 @@ pub struct BackdropGlassAppearance {
 impl Default for BackdropGlassAppearance {
     fn default() -> Self {
         Self {
-            disp_scale: 5.0,
+            disp_scale: 7.0,
             rim_thickness: 0.01,
-            refract_reach: 183.0,
+            refract_reach: 259.0,
             chroma: 0.12,
             highlight_alpha: 0.21,
             rim_width: 1.66,
@@ -154,7 +155,7 @@ impl Default for BackdropGlassAppearance {
             radius: 11.0,
             tint_rgb: [7, 9, 14],
             pause_animation_when_inactive: false,
-            fade_ui_after_secs: 0.0,
+            fade_ui_after_secs: DEFAULT_FADE_UI_AFTER_SECS,
             fade_ui_transparency_pct: DEFAULT_FADE_UI_TRANSPARENCY_PCT,
             approval_notifications_enabled: true,
             compact_districts: false,

@@ -558,12 +558,12 @@ mod tests {
 
         let t_mid = t1 + Duration::from_millis(INACTIVE_FADE_IN_MS / 2);
         let snap_mid = motion.sync(&st, true, t_mid);
-        assert!(snap_mid.inactive_ui_opacity < 0.8 && snap_mid.inactive_ui_opacity > 0.24);
+        assert!(snap_mid.inactive_ui_opacity < 0.8 && snap_mid.inactive_ui_opacity > 0.15);
         assert!(snap_mid.animating);
 
         let t_settled = t1 + Duration::from_millis(INACTIVE_FADE_IN_MS + 50);
         let snap_settled = motion.sync(&st, true, t_settled);
-        assert!((snap_settled.inactive_ui_opacity - 0.24).abs() < 1e-4);
+        assert!((snap_settled.inactive_ui_opacity - 0.15).abs() < 1e-4);
         assert!(!snap_settled.animating);
 
         st.set_glass_param(crate::app::appearance::GlassParamKey::InactiveFadeTransparencyPct, 100.0);

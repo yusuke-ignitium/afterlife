@@ -58,7 +58,7 @@ fn legacy_backdrop_json_without_notification_flag_loads_cleanly() {
     let glass = loaded.glass.expect("glass section should load");
     assert!(glass.pause_animation_when_inactive);
     assert_eq!(glass.fade_ui_after_secs, 12.0);
-    assert_eq!(glass.fade_ui_transparency_pct, 76.0);
+    assert_eq!(glass.fade_ui_transparency_pct, 85.0);
     assert!(glass.approval_notifications_enabled);
     assert!(!glass.compact_districts);
     assert_eq!(glass.disp_scale, 193.0);
@@ -106,8 +106,8 @@ fn legacy_backdrop_json_without_notification_flag_loads_cleanly() {
         ..BackdropGlassAppearance::default()
     }
     .clamped();
-    assert_eq!(clamped_nan.fade_ui_after_secs, 0.0);
-    assert_eq!(clamped_nan.fade_ui_transparency_pct, 76.0);
+    assert_eq!(clamped_nan.fade_ui_after_secs, 60.0);
+    assert_eq!(clamped_nan.fade_ui_transparency_pct, 85.0);
 
     let _ = fs::remove_dir_all(&dir);
 }

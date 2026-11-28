@@ -19,7 +19,7 @@ impl Default for UiPreferences {
     fn default() -> Self {
         Self {
             pause_animation_when_inactive: false,
-            fade_ui_after_secs: 0.0,
+            fade_ui_after_secs: afterlife_protocol::DEFAULT_FADE_UI_AFTER_SECS,
             fade_ui_transparency_pct: afterlife_protocol::DEFAULT_FADE_UI_TRANSPARENCY_PCT,
             approval_notifications_enabled: true,
             compact_districts: false,

@@ -52,15 +52,16 @@ fn e2e_cli_backdrop_crud_and_tuning() {
     let (ok, list0) = run_cli_with_data_dir(&tmp_dir, &["backdrop", "list"]);
     assert!(ok, "backdrop list failed: {list0}");
     assert_eq!(list0["count"], 0);
-    assert_eq!(list0["tuning"]["image_enabled"], false);
+    assert_eq!(list0["tuning"]["image_enabled"], true);
     assert_eq!(list0["tuning"]["image_shuffle"], true);
     assert_eq!(list0["tuning"]["apple_music_artwork_enabled"], true);
-    assert!((list0["tuning"]["tile_size_px"].as_f64().unwrap() - 6.0).abs() < 1e-4);
-    assert!((list0["tuning"]["image_hold_secs"].as_f64().unwrap() - 10.0).abs() < 1e-4);
-    assert!((list0["tuning"]["image_brightness"].as_f64().unwrap() - 0.40).abs() < 1e-4);
+    assert_eq!(list0["tuning"]["youtube_mirror_enabled"], false);
+    assert!((list0["tuning"]["tile_size_px"].as_f64().unwrap() - 3.0).abs() < 1e-4);
+    assert!((list0["tuning"]["image_hold_secs"].as_f64().unwrap() - 60.0).abs() < 1e-4);
+    assert!((list0["tuning"]["image_brightness"].as_f64().unwrap() - 1.00).abs() < 1e-4);
     assert!((list0["tuning"]["image_peak_luminance"].as_f64().unwrap() - 0.55).abs() < 1e-4);
     assert!((list0["tuning"]["image_saturation"].as_f64().unwrap() - 0.64).abs() < 1e-4);
-    assert!((list0["tuning"]["master_brightness"].as_f64().unwrap() - 1.50).abs() < 1e-4);
+    assert!((list0["tuning"]["master_brightness"].as_f64().unwrap() - 1.10).abs() < 1e-4);
 
     let (ok, rejected) = run_cli_with_data_dir(
         &tmp_dir,
@@ -296,22 +297,23 @@ fn e2e_cli_backdrop_crud_and_tuning() {
     );
     assert_eq!(yt_reenabled["tuning"]["youtube_mirror_enabled"], true);
 
-    let (ok, yt_disabled_before_reset) =
-        run_cli_with_data_dir(&tmp_dir, &["backdrop", "tuning", "--disable-youtube-mirror"]);
+    let (ok, yt_enabled_before_reset) =
+        run_cli_with_data_dir(&tmp_dir, &["backdrop", "tuning", "--enable-youtube-mirror"]);
     assert!(
         ok,
-        "backdrop tuning disable youtube before reset failed: {yt_disabled_before_reset}"
+        "backdrop tuning enable youtube before reset failed: {yt_enabled_before_reset}"
     );
 
     let (ok, reset_tuned) = run_cli_with_data_dir(&tmp_dir, &["backdrop", "tuning", "--reset"]);
     assert!(ok, "backdrop tuning reset failed: {reset_tuned}");
-    assert_eq!(reset_tuned["tuning"]["image_enabled"], false);
+    assert_eq!(reset_tuned["tuning"]["image_enabled"], true);
     assert_eq!(reset_tuned["tuning"]["image_shuffle"], true);
     assert_eq!(reset_tuned["tuning"]["apple_music_artwork_enabled"], true);
-    assert_eq!(reset_tuned["tuning"]["youtube_mirror_enabled"], true);
-    assert!((reset_tuned["tuning"]["tile_size_px"].as_f64().unwrap() - 6.0).abs() < 1e-4);
-    assert!((reset_tuned["tuning"]["image_hold_secs"].as_f64().unwrap() - 10.0).abs() < 1e-4);
-    assert!((reset_tuned["tuning"]["image_brightness"].as_f64().unwrap() - 0.40).abs() < 1e-4);
+    assert_eq!(reset_tuned["tuning"]["youtube_mirror_enabled"], false);
+    assert!((reset_tuned["tuning"]["tile_size_px"].as_f64().unwrap() - 3.0).abs() < 1e-4);
+    assert!((reset_tuned["tuning"]["image_hold_secs"].as_f64().unwrap() - 60.0).abs() < 1e-4);
+    assert!((reset_tuned["tuning"]["image_brightness"].as_f64().unwrap() - 1.00).abs() < 1e-4);
+    assert!((reset_tuned["tuning"]["master_brightness"].as_f64().unwrap() - 1.10).abs() < 1e-4);
     assert_eq!(store.load().unwrap().glass, Some(saved_glass));
 
     let (ok, missing_remove) = run_cli_with_data_dir(&tmp_dir, &["backdrop", "remove", "img-999"]);

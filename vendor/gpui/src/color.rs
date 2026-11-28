@@ -896,13 +896,13 @@ pub struct ParticleWaveTuning {
 impl Default for ParticleWaveTuning {
     fn default() -> Self {
         Self {
-            image_enabled: false,
+            image_enabled: true,
             image_shuffle: true,
             apple_music_artwork_enabled: true,
-            youtube_mirror_enabled: true,
-            tile_size_px: 6.0,
-            image_hold_secs: 10.0,
-            image_brightness: 0.40,
+            youtube_mirror_enabled: false,
+            tile_size_px: 3.0,
+            image_hold_secs: 60.0,
+            image_brightness: 1.00,
             image_peak_luminance: 0.55,
             image_saturation: 0.64,
         }

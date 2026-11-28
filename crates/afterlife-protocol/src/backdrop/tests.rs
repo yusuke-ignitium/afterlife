@@ -100,17 +100,17 @@ fn partial_json_deserializes_with_defaults_and_clamping() {
     .unwrap();
 
     let cfg = store.load().unwrap();
-    assert!(!cfg.tuning.image_enabled);
+    assert!(cfg.tuning.image_enabled);
     assert!(cfg.tuning.image_shuffle);
     assert!(cfg.tuning.apple_music_artwork_enabled);
-    assert!(cfg.tuning.youtube_mirror_enabled);
+    assert!(!cfg.tuning.youtube_mirror_enabled);
     assert_eq!(cfg.tuning.tile_size_px, 24.0);
     assert_eq!(cfg.tuning.image_hold_secs, DEFAULT_IMAGE_HOLD_SECS);
     let g = cfg.glass.expect("glass section should deserialize");
     assert_eq!(g.blur_std_dev, 20.0);
     assert_eq!(g.tint_rgb, [1, 2, 3]);
     assert_eq!(g.disp_scale, BackdropGlassAppearance::default().disp_scale);
-    assert_eq!(g.fade_ui_after_secs, 0.0);
+    assert_eq!(g.fade_ui_after_secs, 60.0);
 
     let _ = fs::remove_dir_all(&dir);
 }

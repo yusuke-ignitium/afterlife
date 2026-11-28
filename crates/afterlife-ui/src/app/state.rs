@@ -606,11 +606,14 @@ mod tests {
         st.select_tab(TabId::Workspace);
         assert!(st.active_tab == TabId::Workspace);
 
+        assert_eq!(st.inactive_fade_delay_secs(), Some(60));
+        assert!(!GlassParamKey::InactiveFadeTransparencyPct.is_dimmed(&st));
+        assert!((st.inactive_fade_target_opacity() - 0.15).abs() < 1e-4);
+        assert_eq!(GlassParamKey::InactiveFadeSecs.format_value(0.0), "Off");
+        assert_eq!(GlassParamKey::InactiveFadeTransparencyPct.format_value(85.0), "85%");
+        st.set_glass_param(GlassParamKey::InactiveFadeSecs, 0.0);
         assert_eq!(st.inactive_fade_delay_secs(), None);
         assert!(GlassParamKey::InactiveFadeTransparencyPct.is_dimmed(&st));
-        assert!((st.inactive_fade_target_opacity() - 0.24).abs() < 1e-4);
-        assert_eq!(GlassParamKey::InactiveFadeSecs.format_value(0.0), "Off");
-        assert_eq!(GlassParamKey::InactiveFadeTransparencyPct.format_value(76.0), "76%");
         st.set_glass_param(GlassParamKey::InactiveFadeSecs, 12.6);
         assert_eq!(st.inactive_fade_delay_secs(), Some(13));
         assert!(!GlassParamKey::InactiveFadeTransparencyPct.is_dimmed(&st));
@@ -623,14 +626,14 @@ mod tests {
         st.set_glass_param(GlassParamKey::InactiveFadeTransparencyPct, -5.0);
         assert!((st.inactive_fade_target_opacity() - 1.0).abs() < 1e-4);
         st.set_glass_param(GlassParamKey::InactiveFadeTransparencyPct, f32::NAN);
-        assert!((st.inactive_fade_target_opacity() - 0.24).abs() < 1e-4);
+        assert!((st.inactive_fade_target_opacity() - 0.15).abs() < 1e-4);
         st.set_glass_param(GlassParamKey::InactiveFadeSecs, 95.4);
         assert_eq!(st.inactive_fade_delay_secs(), Some(95));
         assert_eq!(GlassParamKey::InactiveFadeSecs.format_value(120.0), "120s");
         st.set_glass_param(GlassParamKey::InactiveFadeSecs, 999.0);
         assert_eq!(st.inactive_fade_delay_secs(), Some(120));
         st.set_glass_param(GlassParamKey::InactiveFadeSecs, f32::NAN);
-        assert_eq!(st.inactive_fade_delay_secs(), None);
+        assert_eq!(st.inactive_fade_delay_secs(), Some(60));
         st.set_glass_param(GlassParamKey::InactiveFadeSecs, -5.0);
         assert_eq!(st.inactive_fade_delay_secs(), None);
     }
