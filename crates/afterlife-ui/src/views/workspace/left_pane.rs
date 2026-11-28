@@ -23,7 +23,7 @@ use crate::{
     views::{
         root::AfterlifeApp,
         workspace::{
-            detail_sheet::two_step_action_chip,
+            detail_sheet::{LEFT_PANE_RADIUS_FACTOR, two_step_action_chip},
             job_detail::render_job_detail_sheet,
             proposal_detail::render_proposal_detail_sheet,
             proposals_list::render_proposals_section,
@@ -72,7 +72,7 @@ pub fn render_left_pane(
                 .flex_col()
                 .flex_1()
                 .min_h(px(0.0))
-                .rounded(p.radius_f32(&st.glass, 1.4))
+                .rounded(p.radius_f32(&st.glass, LEFT_PANE_RADIUS_FACTOR))
                 .bg(p.panel_base)
                 .overflow_hidden()
                 .child(

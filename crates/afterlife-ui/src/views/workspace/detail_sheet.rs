@@ -22,6 +22,20 @@ use crate::{
 pub const STICKY_FOOTER_SCROLL_BOTTOM_PAD_PX: f32 = 64.0;
 pub const STICKY_FOOTER_WITH_NOTICE_BOTTOM_PAD_PX: f32 = 104.0;
 pub const DETAIL_TOGGLE_WIDTH_PX: f32 = 76.0;
+pub const LEFT_PANE_RADIUS_FACTOR: f32 = 1.4;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DetailSheetPlacement {
+    pub inset_x: SpacePx,
+    pub inset_bottom: SpacePx,
+    pub radius_factor: f32,
+}
+
+pub const DETAIL_SHEET_PLACEMENT: DetailSheetPlacement = DetailSheetPlacement {
+    inset_x: SpacePx::S0,
+    inset_bottom: SpacePx::S0,
+    radius_factor: LEFT_PANE_RADIUS_FACTOR,
+};
 
 pub fn detail_footer_visible_for_job(job: &Job) -> bool {
     !matches!(job.location, JobLocation::Archived)
@@ -305,13 +319,14 @@ pub fn render_detail_sheet_frame(
     GlassSurface::sheet(&p, &st.glass)
         .pad(SpacePx::S0)
         .gap(SpacePx::S0)
+        .radius_factor(DETAIL_SHEET_PLACEMENT.radius_factor)
         .border(Some(card_border))
         .build()
         .id(chrome.sheet_id)
         .absolute()
-        .left(SpacePx::S4.px())
-        .right(SpacePx::S4.px())
-        .bottom(SpacePx::S4.px())
+        .left(DETAIL_SHEET_PLACEMENT.inset_x.px())
+        .right(DETAIL_SHEET_PLACEMENT.inset_x.px())
+        .bottom(DETAIL_SHEET_PLACEMENT.inset_bottom.px())
         .h(px(detail_target_h * detail_t))
         .overflow_hidden()
         .opacity(detail_t)
@@ -420,5 +435,32 @@ mod tests {
             )
             .unwrap();
         assert!(!detail_footer_visible_for_job(engine.find_job(&jid).unwrap()));
+    }
+
+    #[test]
+    fn detail_sheet_docks_flush_to_left_pane_bottom_without_bleed_gap() {
+        assert_eq!(DETAIL_SHEET_PLACEMENT.inset_bottom, SpacePx::S0);
+        assert_eq!(DETAIL_SHEET_PLACEMENT.inset_x, SpacePx::S0);
+        assert_eq!(DETAIL_SHEET_PLACEMENT.radius_factor, LEFT_PANE_RADIUS_FACTOR);
+    }
+
+    #[test]
+    fn detail_sheet_corner_radius_matches_left_pane_across_radius_bounds_and_styles() {
+        for radius in [0.0_f32, 11.0, 20.0] {
+            let glass = afterlife_design::GlassSettings {
+                radius,
+                ..afterlife_design::GlassSettings::default()
+            };
+            for style in [
+                afterlife_design::UiStyle::LiquidGlass,
+                afterlife_design::UiStyle::Wireframe,
+            ] {
+                let palette = afterlife_design::Palette::from_style(style, &glass);
+                assert_eq!(
+                    palette.radius_f32(&glass, DETAIL_SHEET_PLACEMENT.radius_factor),
+                    palette.radius_f32(&glass, LEFT_PANE_RADIUS_FACTOR),
+                );
+            }
+        }
     }
 }
