@@ -230,7 +230,7 @@ query AfterlifeViewer {
 }
 ";
 
-const OPEN_ASSIGNED_ISSUES_QUERY: &str = "
+pub(crate) const OPEN_ASSIGNED_ISSUES_QUERY: &str = "
 query AfterlifeOpenAssignedIssues($after: String) {
   viewer {
     id
@@ -239,7 +239,7 @@ query AfterlifeOpenAssignedIssues($after: String) {
     assignedIssues(
       first: 50
       after: $after
-      filter: { state: { type: { nin: [\"completed\", \"canceled\"] } } }
+      filter: { state: { type: { nin: [\"triage\", \"backlog\", \"completed\", \"canceled\"] } } }
     ) {
       pageInfo {
         hasNextPage

@@ -316,10 +316,21 @@ pub fn sync_outbound_events_once(
     Ok(posted)
 }
 
-fn is_closed_linear_state(state_type: &str, state_name: &str) -> bool {
+pub(crate) const EXCLUDED_LINEAR_STATE_TYPES: [&str; 4] =
+    ["triage", "backlog", "completed", "canceled"];
+
+fn is_deferred_linear_state_type(state_type: &str) -> bool {
+    matches!(
+        state_type.trim().to_ascii_lowercase().as_str(),
+        "triage" | "backlog"
+    )
+}
+
+pub(crate) fn is_excluded_linear_state(state_type: &str, state_name: &str) -> bool {
     let ty = state_type.trim().to_ascii_lowercase();
     let name = state_name.trim().to_ascii_lowercase();
-    matches!(ty.as_str(), "completed" | "canceled" | "cancelled")
+    EXCLUDED_LINEAR_STATE_TYPES.contains(&ty.as_str())
+        || ty == "cancelled"
         || matches!(
             name.as_str(),
             "done" | "completed" | "canceled" | "cancelled" | "duplicate"
@@ -391,7 +402,7 @@ fn archive_closed_linked_issues(
         let Some(st) = state_by_id.get(&link.linear_issue_id) else {
             continue;
         };
-        if !st.archived && !is_closed_linear_state(&st.state_type, &st.state_name) {
+        if !st.archived && !is_excluded_linear_state(&st.state_type, &st.state_name) {
             continue;
         }
 
@@ -436,7 +447,10 @@ fn archive_closed_linked_issues(
 
         if dispatch_and_publish(
             ctx,
-            format!("linear:auto-archive:{}:{}", link.linear_issue_id, st.state_type),
+            format!(
+                "linear:auto-archive:{}:{}:{}",
+                link.linear_issue_id, link.job_id, st.state_type
+            ),
             actor,
             EngineCommand::ArchiveJob {
                 job_id: link.job_id.clone(),
@@ -448,6 +462,9 @@ fn archive_closed_linked_issues(
         )
         .is_ok()
         {
+            if !st.archived && is_deferred_linear_state_type(&st.state_type) {
+                let _ = ctx.linear.delete_link(owner_id, &link.linear_issue_id);
+            }
             archived_count += 1;
         }
     }
@@ -499,7 +516,7 @@ pub fn sync_owner_once(
     let mut open_issue_ids = HashSet::new();
 
     for issue in &issues {
-        if is_closed_linear_state(&issue.state_type, &issue.state_name) {
+        if is_excluded_linear_state(&issue.state_type, &issue.state_name) {
             continue;
         }
         open_issue_ids.insert(issue.id.clone());

@@ -101,6 +101,7 @@ pub trait LinearSyncStore: Send + Sync {
         job_id: &JobId,
     ) -> Result<Option<LinearIssueLink>, PortError>;
     fn upsert_link(&self, link: &LinearIssueLink) -> Result<(), PortError>;
+    fn delete_link(&self, owner_id: &OwnerId, linear_issue_id: &str) -> Result<(), PortError>;
 
     fn is_comment_processed(&self, owner_id: &OwnerId, comment_id: &str) -> Result<bool, PortError>;
     fn mark_comment_processed(

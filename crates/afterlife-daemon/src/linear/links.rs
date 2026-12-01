@@ -260,32 +260,85 @@ pub fn ensure_issue_linked(
     let title = format_issue_title(issue, &url);
     let raw_input = format_issue_raw_input(issue, &url);
 
-    let events = dispatch_and_publish(
-        ctx,
-        format!("linear:queue:{}", issue.id),
-        actor.clone(),
-        EngineCommand::QueueJob {
-            title,
-            raw_input,
-            target_district_hint: hint,
-            at: now,
-        },
-    )
-    .map_err(|e| format!("queue job for {}: {e}", issue.identifier))?;
-
-    let job_id = events
-        .iter()
-        .find_map(|ev| match ev {
-            JobEvent::JobQueued { job_id, .. } => Some(job_id.clone()),
-            _ => None,
+    let prior_archived_count = ctx
+        .store
+        .load_workspace(owner_id)
+        .ok()
+        .map(|snap| {
+            let bracket_plain = format!("[{}] ", issue.identifier);
+            let bracket_link = format!("[{}](", issue.identifier);
+            snap.engine
+                .jobs
+                .iter()
+                .filter(|j| matches!(j.location, JobLocation::Archived))
+                .filter(|j| {
+                    (!url.is_empty()
+                        && j.artifacts.iter().any(|a| {
+                            a.kind == ArtifactKind::Issue && canonical_linear_url(&a.uri) == url
+                        }))
+                        || j.title.starts_with(&bracket_plain)
+                        || j.title.starts_with(&bracket_link)
+                })
+                .count()
         })
-        .ok_or_else(|| {
-            format!(
-                "queue command produced no JobQueued event for {}",
-                issue.identifier
-            )
-        })?;
+        .unwrap_or(0);
 
+    let mut attempt = prior_archived_count;
+    let job_id = loop {
+        let queue_cmd_id = if attempt == 0 {
+            format!("linear:queue:{}", issue.id)
+        } else {
+            format!("linear:requeue:{}:v{attempt}", issue.id)
+        };
+        let events = match dispatch_and_publish(
+            ctx,
+            queue_cmd_id,
+            actor.clone(),
+            EngineCommand::QueueJob {
+                title: title.clone(),
+                raw_input: raw_input.clone(),
+                target_district_hint: hint.clone(),
+                at: now,
+            },
+        ) {
+            Ok(ev) => ev,
+            Err(afterlife_protocol::PortError::IdempotencyConflict { .. }) if attempt < 64 => {
+                attempt += 1;
+                continue;
+            }
+            Err(err) => return Err(format!("queue job for {}: {err}", issue.identifier)),
+        };
+
+        let candidate_id = events
+            .iter()
+            .find_map(|ev| match ev {
+                JobEvent::JobQueued { job_id, .. } => Some(job_id.clone()),
+                _ => None,
+            })
+            .ok_or_else(|| {
+                format!(
+                    "queue command produced no JobQueued event for {}",
+                    issue.identifier
+                )
+            })?;
+
+        let already_archived = ctx
+            .store
+            .load_workspace(owner_id)
+            .ok()
+            .and_then(|snap| {
+                snap.engine
+                    .find_job(&candidate_id)
+                    .map(|j| matches!(j.location, JobLocation::Archived))
+            })
+            .unwrap_or(false);
+        if !already_archived || attempt >= 64 {
+            break candidate_id;
+        }
+        attempt += 1;
+    };
+
+    let artifact_suffix = format!("initial-{job_id}");
     attach_issue_artifact_with_short_lease(
         ctx,
         &actor,
@@ -293,7 +346,7 @@ pub fn ensure_issue_linked(
         &issue.id,
         &issue.identifier,
         &url,
-        "initial",
+        &artifact_suffix,
         now,
     );
 
