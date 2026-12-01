@@ -286,6 +286,16 @@ impl LinearSyncStore for SqliteLinearStore {
         Ok(())
     }
 
+    fn delete_link(&self, owner_id: &OwnerId, linear_issue_id: &str) -> Result<(), PortError> {
+        let conn = self.conn.lock().unwrap();
+        conn.execute(
+            "DELETE FROM linear_issue_links WHERE owner_id = ?1 AND linear_issue_id = ?2",
+            params![owner_id.as_str(), linear_issue_id],
+        )
+        .map_err(|e| PortError::Storage(e.to_string()))?;
+        Ok(())
+    }
+
     fn is_comment_processed(&self, owner_id: &OwnerId, comment_id: &str) -> Result<bool, PortError> {
         let conn = self.conn.lock().unwrap();
         let found: Option<i64> = conn
@@ -434,5 +444,21 @@ mod tests {
         store.delete_token(&owner_a).unwrap();
         assert_eq!(store.load_token(&owner_a).unwrap(), None);
         assert_eq!(store.list_links(&owner_a).unwrap().len(), 1);
+
+        let link_b = LinearIssueLink {
+            owner_id: owner_b.clone(),
+            linear_issue_id: "issue-uuid-1".into(),
+            linear_identifier: "ENG-101".into(),
+            linear_url: "https://linear.app/acme/issue/ENG-101".into(),
+            job_id: JobId::from("JOB-001"),
+            last_synced_at_ms: 1_800_000_004_000,
+        };
+        store.upsert_link(&link_b).unwrap();
+        store.delete_link(&owner_a, "issue-uuid-1").unwrap();
+        assert_eq!(store.find_link_by_issue(&owner_a, "issue-uuid-1").unwrap(), None);
+        assert_eq!(
+            store.find_link_by_issue(&owner_b, "issue-uuid-1").unwrap(),
+            Some(link_b)
+        );
     }
 }

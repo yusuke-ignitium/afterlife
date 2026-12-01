@@ -1,5 +1,7 @@
 #[cfg(test)]
 mod archive_tests;
+#[cfg(test)]
+mod backlog_tests;
 pub mod client;
 #[cfg(test)]
 mod followup_tests;

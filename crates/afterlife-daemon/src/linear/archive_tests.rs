@@ -107,10 +107,16 @@ impl LinearApi for ArchiveMockApi {
     fn create_comment(
         &self,
         _access_token: &str,
-        _issue_id: &str,
-        _body: &str,
+        issue_id: &str,
+        body: &str,
     ) -> Result<LinearComment, LinearApiError> {
-        unreachable!()
+        Ok(LinearComment {
+            id: format!("mock-out-{issue_id}"),
+            body: body.to_string(),
+            url: format!("https://linear.app/acme/issue/{issue_id}#comment-out"),
+            created_at: "2026-12-01T00:00:00Z".into(),
+            author_name: Some("Afterlife".into()),
+        })
     }
 }
 
@@ -447,4 +453,163 @@ fn canonical_linear_url_strips_japanese_slug_and_upgrades_legacy_queue_job_links
     assert!(job.artifacts.iter().any(|a| {
         a.kind == ArtifactKind::Issue && a.uri == "https://linear.app/acme/issue/ENG-853"
     }));
+}
+
+#[test]
+fn auto_archive_protects_stopped_and_foreign_leased_jobs_and_keeps_active_open_states() {
+    let owner_id = OwnerId::from("local-owner");
+    let store: Arc<dyn WorkspaceStore> = Arc::new(SqliteWorkspaceStore::open_in_memory().unwrap());
+    let linear: Arc<dyn LinearSyncStore> = Arc::new(SqliteLinearStore::open_in_memory().unwrap());
+    let event_bus = Arc::new(InMemoryEventBus::new(64));
+
+    let issue_todo = LinearIssue {
+        id: "iss-guard-todo".into(),
+        identifier: "ENG-901".into(),
+        title: "Keep unstarted".into(),
+        description: None,
+        url: "https://linear.app/acme/issue/ENG-901".into(),
+        state_name: "Todo".into(),
+        state_type: "unstarted".into(),
+        comments: vec![],
+    };
+    let issue_stopped = make_issue("iss-guard-stopped", "ENG-902");
+    let issue_leased = make_issue("iss-guard-leased", "ENG-903");
+    let api = Arc::new(ArchiveMockApi::new(vec![
+        issue_todo.clone(),
+        issue_stopped,
+        issue_leased,
+    ]));
+
+    linear
+        .save_token(&LinearOAuthToken {
+            owner_id: owner_id.clone(),
+            client_id: "c-1".into(),
+            client_secret: None,
+            access_token: "acc-1".into(),
+            refresh_token: None,
+            expires_at_ms: None,
+            scope: "read,comments:create".into(),
+            viewer_id: None,
+            viewer_name: None,
+            viewer_email: None,
+            default_district_id: None,
+            updated_at_ms: 1_000,
+        })
+        .unwrap();
+
+    let ctx = LinearSyncContext {
+        store: store.clone(),
+        linear: linear.clone(),
+        event_bus,
+        api: api.clone(),
+        refresh_lock: Arc::new(Mutex::new(())),
+    };
+    let now = 2_000_000_000_000u64;
+
+    let first = sync_owner_once(&ctx, &owner_id, now).unwrap();
+    assert_eq!(first.jobs_created, 3);
+
+    let job_todo = linear
+        .find_link_by_issue(&owner_id, "iss-guard-todo")
+        .unwrap()
+        .unwrap()
+        .job_id;
+    let job_stopped = linear
+        .find_link_by_issue(&owner_id, "iss-guard-stopped")
+        .unwrap()
+        .unwrap()
+        .job_id;
+    let job_leased = linear
+        .find_link_by_issue(&owner_id, "iss-guard-leased")
+        .unwrap()
+        .unwrap()
+        .job_id;
+
+    let human = Actor::local_human(owner_id.clone());
+    store
+        .execute_command(CommandEnvelope {
+            command_id: CommandId::from("guard-assign-stopped"),
+            actor: human.clone(),
+            command: EngineCommand::AssignJobToDistrict {
+                job_id: job_stopped.clone(),
+                district_id: DistrictId::from("DIST-001"),
+                expected_revision: None,
+                at: now + 10,
+            },
+        })
+        .unwrap();
+    store
+        .execute_command(CommandEnvelope {
+            command_id: CommandId::from("guard-stop"),
+            actor: human.clone(),
+            command: EngineCommand::StopJob {
+                job_id: job_stopped.clone(),
+                reason: Some("Paused by human".into()),
+                expected_revision: None,
+                at: now + 20,
+            },
+        })
+        .unwrap();
+    store
+        .execute_command(CommandEnvelope {
+            command_id: CommandId::from("guard-assign-leased"),
+            actor: human,
+            command: EngineCommand::AssignJobToDistrict {
+                job_id: job_leased.clone(),
+                district_id: DistrictId::from("DIST-001"),
+                expected_revision: None,
+                at: now + 30,
+            },
+        })
+        .unwrap();
+    store
+        .execute_command(CommandEnvelope {
+            command_id: CommandId::from("guard-claim-leased"),
+            actor: Actor::Agent {
+                owner_id: owner_id.clone(),
+                client_id: "local-mcp".into(),
+                runner_label: "Local Agent".into(),
+                token_jti: "lease-guard".into(),
+            },
+            command: EngineCommand::ClaimJob {
+                job_id: job_leased.clone(),
+                runner_id: afterlife_core::RunnerId::from("local-runner"),
+                runner_label: "Local Agent".into(),
+                ttl_ms: 120_000,
+                expected_revision: None,
+                at: now + 40,
+            },
+        })
+        .unwrap();
+
+    api.set_open_and_states(
+        vec![issue_todo],
+        vec![
+            LinearIssueState {
+                id: "iss-guard-stopped".into(),
+                state_name: "Done".into(),
+                state_type: "completed".into(),
+                archived: false,
+            },
+            LinearIssueState {
+                id: "iss-guard-leased".into(),
+                state_name: "Canceled".into(),
+                state_type: "canceled".into(),
+                archived: false,
+            },
+        ],
+    );
+
+    let rep = sync_owner_once(&ctx, &owner_id, now + 1_000).unwrap();
+    assert_eq!(rep.jobs_archived, 0);
+    let snap = store.load_workspace(&owner_id).unwrap();
+    assert!(matches!(
+        snap.engine.find_job(&job_todo).unwrap().location,
+        JobLocation::Queue
+    ));
+    assert!(snap.engine.find_job(&job_stopped).unwrap().stopped);
+    assert!(matches!(
+        snap.engine.find_job(&job_leased).unwrap().location,
+        JobLocation::InDistrict { .. }
+    ));
 }
