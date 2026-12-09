@@ -47,12 +47,12 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
             },
             Principle {
                 id: "P-DEV-4".into(),
-                title: "Minimal Invariants, Single Source of Truth".into(),
+                title: "Minimal Complexity, Zero Scheduled Debt & Single Source of Truth".into(),
                 statement:
-                    "Eliminate redundant manuals and duplicated definitions; keep minimal invariants in a single source of truth to prevent drift across specs, code, and contracts."
+                    "Justify every branch, flag, or fallback strictly by enduring requirements and constraints that remain valid in steady-state long-term production—never introduce transitional scaffolding guaranteed for removal; keep cyclomatic complexity (branching, fallbacks, and conditional combinations) minimal and maintain a single source of truth."
                         .into(),
                 rationale:
-                    "Bloated prose and duplicated configuration rot quickly and mislead both agents and human operators."
+                    "Scheduled maintenance debt, unnecessary branches, and duplicated definitions rot quickly, multiply test surfaces, and mislead both agents and human operators."
                         .into(),
             },
             Principle {
@@ -68,6 +68,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
         ],
         anti_patterns: vec![
             "Leaving patchwork or ad-hoc overrides that only mask symptoms".into(),
+            "Introducing scheduled maintenance debt or unnecessary cyclomatic complexity—such as temporary flags, speculative fallbacks/failovers on unreferenced new resources or paths, or TODO-gated branches guaranteed for removal"
+                .into(),
             "Deciding architecture or optimizations without primary sources or empirical backing"
                 .into(),
             "Starting primary implementation before locking Before baselines and regression guards"
@@ -84,6 +86,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
             "Lock Before baselines and deterministic regression guards prior to primary edits, then prove zero regression via same-condition comparison"
                 .into(),
             "When requirements shift, refine the shared foundation, tokens, or abstraction boundary rather than patching the surface"
+                .into(),
+            "Before adding any branch, flag, or fallback, ask whether a single straight-line path satisfies enduring steady-state production requirements without transitional scaffolding"
                 .into(),
             "Keep changes in cohesive logical units and capture the non-obvious Why (design tradeoffs, compatibility, invariants) in commits"
                 .into(),
@@ -132,11 +136,13 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 runner_kind: RunnerKind::Ai,
                 kind: StageKind::Work,
                 procedure:
-                    "Define a cohesive approach aligned with product architecture, module boundaries, types, backward compatibility, and UX—extracting focused modules rather than appending to god files—along with a Before/After and regression-guard plan."
+                    "Define a cohesive approach aligned with product architecture, module boundaries, types, backward compatibility, and UX—extracting focused modules rather than appending to god files, minimizing cyclomatic complexity, and introducing zero scheduled maintenance debt—along with a Before/After and regression-guard plan."
                         .into(),
                 gate_rubric: Some(GateRubric {
                     checks: vec![
                         "Design fits the whole system cohesively with clear module boundaries rather than accretion or patchwork"
+                            .into(),
+                        "Design minimizes cyclomatic complexity and avoids scheduled maintenance debt (no temporary flags, speculative fallbacks on unreferenced resources or paths, or TODO-gated branches unsupported by enduring steady-state production constraints)"
                             .into(),
                         "Persistence, backward compatibility, error paths, and boundaries are addressed"
                             .into(),
@@ -151,7 +157,7 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                     StepFieldDef::required(
                         "decision",
                         "Chosen Design & Module Boundaries",
-                        "Record the chosen architecture, responsibility boundaries or splits, and why it fits overall types, UX, and compatibility.",
+                        "Record the chosen architecture, responsibility boundaries or splits, and why it fits overall types, UX, compatibility, minimal cyclomatic complexity, and zero scheduled maintenance debt.",
                     ),
                     StepFieldDef::required(
                         "alternatives_rejected",
@@ -316,10 +322,10 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 id: "P-DSC-3".into(),
                 title: "Diverge Options, Converge with Explicit Tradeoffs".into(),
                 statement:
-                    "Avoid locking onto the first idea; frame 2-3 genuinely distinct approaches with clear evaluation criteria, a recommendation, rejection rationales, and exit conditions."
+                    "Avoid locking onto the first idea; frame 2-3 genuinely distinct approaches with clear evaluation criteria—including minimal cyclomatic complexity and zero scheduled maintenance debt justified only by enduring steady-state production constraints—along with a recommendation, rejection rationales, and exit conditions."
                         .into(),
                 rationale:
-                    "Exploring contrasting options prevents local optima and makes risk boundaries and accountability explicit."
+                    "Exploring contrasting options prevents local optima, blocks transitional scaffolding from entering specs, and makes risk boundaries and accountability explicit."
                         .into(),
             },
             Principle {
@@ -353,6 +359,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 .into(),
             "Hiding failed probes, operational caveats, or unresolved risks to make one option look cleaner"
                 .into(),
+            "Recommending or specifying scheduled maintenance debt—such as temporary flags, speculative fallbacks/failovers on unreferenced new resources or paths, or TODO-gated branches—that inflate cyclomatic complexity without enduring steady-state production justification"
+                .into(),
         ],
         decision_heuristics: vec![
             "Investigate three lenses before proposing options: domain knowledge & best practices, existing system/codebase assets, and external technical specifications"
@@ -361,7 +369,7 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 .into(),
             "Design failure handling, interruption paths, and human control boundaries before polishing the happy path"
                 .into(),
-            "Weight long-term simplicity, drift resistance, and daily ergonomics over quick prototype convenience"
+            "Weight long-term simplicity, minimal cyclomatic complexity, zero scheduled maintenance debt, drift resistance, and daily ergonomics over quick prototype convenience"
                 .into(),
         ],
         source_feedback_ids: vec![],
@@ -409,11 +417,13 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 runner_kind: RunnerKind::Ai,
                 kind: StageKind::Work,
                 procedure:
-                    "Synthesize recon and probe evidence into 2-3 genuinely distinct approaches with explicit tradeoffs, a clear recommendation, rejection rationales, and technical constraints or exit conditions."
+                    "Synthesize recon and probe evidence into 2-3 genuinely distinct approaches with explicit tradeoffs—weighing minimal cyclomatic complexity and zero scheduled maintenance debt—along with a clear recommendation, rejection rationales, and technical constraints or exit conditions."
                         .into(),
                 gate_rubric: Some(GateRubric {
                     checks: vec![
                         "At least 2-3 distinct options are evaluated with primary evidence, clear recommendation, and rejection rationales"
+                            .into(),
+                        "Recommended direction minimizes cyclomatic complexity and avoids scheduled maintenance debt unsupported by enduring steady-state production requirements"
                             .into(),
                         "Technical constraints, unresolved risks, and exit conditions are surfaced explicitly"
                             .into(),
@@ -455,6 +465,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 gate_rubric: Some(GateRubric {
                     checks: vec![
                         "UX flows, state transitions, failure modes, and human control boundaries are concretely designed"
+                            .into(),
+                        "Requirements avoid scheduled maintenance debt (no temporary flags, speculative fallbacks on unreferenced resources or paths, or TODO-gated branches) and keep control flow minimal"
                             .into(),
                         "Scope, non-goals, acceptance criteria, invariants, and implementation handoff are captured in an attached Spec artifact"
                             .into(),

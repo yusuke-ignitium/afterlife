@@ -27,12 +27,12 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
             },
             Principle {
                 id: "P-FIX-2".into(),
-                title: "Fix the Root Cause, Never Mask Symptoms".into(),
+                title: "Fix the Root Cause with Minimal Complexity, Zero Scheduled Debt".into(),
                 statement:
-                    "Do not paper over surface symptoms with local conditionals or ad-hoc guards; repair the broken invariant, state transition, or data boundary at its source."
+                    "Do not paper over surface symptoms with local conditionals, temporary flags, speculative fallbacks, or TODO-gated branches guaranteed for removal; repair the broken invariant, state transition, or data boundary at its source with minimal cyclomatic complexity justified only by enduring steady-state production constraints."
                         .into(),
                 rationale:
-                    "Symptom-masking lets the same defect recur through alternate input paths while accumulating inexplicable special cases."
+                    "Symptom-masking and scheduled maintenance debt let defects recur through alternate input paths while accumulating brittle, dead branches."
                         .into(),
             },
             Principle {
@@ -59,6 +59,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
         anti_patterns: vec![
             "Guessing at fixes before locking a failing reproduction test (Red)".into(),
             "Swallowing errors or hiding symptoms behind localized if-branches".into(),
+            "Introducing scheduled maintenance debt or unnecessary cyclomatic complexity—such as temporary flags, speculative fallbacks/failovers on unreferenced new resources or paths, or TODO-gated branches guaranteed for removal—instead of repairing the root invariant"
+                .into(),
             "Weakening a reproduction test to fit post-fix behavior".into(),
             "Requesting approval without checking adjacent regressions, builds, and lint warnings"
                 .into(),
@@ -67,6 +69,8 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
             "Do not enter implementation until the reproduction test fails on current code for the exact expected reason"
                 .into(),
             "Audit sibling call sites and persistence layers to check whether the same root cause exists elsewhere"
+                .into(),
+            "Before adding any defensive branch, flag, or fallback, confirm it is required in enduring steady-state production rather than masking a broken invariant with scheduled debt"
                 .into(),
             "Present a clear Before (Red) vs After (Green) contrast as verification evidence".into(),
         ],
@@ -115,13 +119,15 @@ pub(super) fn districts(owner_id: &OwnerId, seed_actor: &Actor) -> Vec<District>
                 runner_kind: RunnerKind::Ai,
                 kind: StageKind::Work,
                 procedure:
-                    "Identify the broken invariant, state transition, or boundary condition rather than surface symptoms; audit sibling paths and lock a root-cause fix plan."
+                    "Identify the broken invariant, state transition, or boundary condition rather than surface symptoms; audit sibling paths and lock a root-cause fix plan that minimizes cyclomatic complexity and introduces zero scheduled maintenance debt."
                         .into(),
                 gate_rubric: Some(GateRubric {
                     checks: vec![
                         "Root cause and failure mechanism are identified from primary code, not just symptoms"
                             .into(),
                         "Root-cause fix plan avoids symptom masking and accounts for sibling impact"
+                            .into(),
+                        "Fix plan minimizes cyclomatic complexity and introduces zero scheduled maintenance debt (no temporary flags, speculative fallbacks on unreferenced resources or paths, or TODO-gated branches unsupported by enduring steady-state production constraints)"
                             .into(),
                     ],
                     auto_verify_by_llm: true,
